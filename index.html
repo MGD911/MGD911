@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuestBoss — Gamified RPG Habit & Study Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-main: #0f172a;
+      --bg-card: #1e293b;
+      --bg-panel: #0b1120;
+      --border-color: #334155;
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --accent-glow: rgba(99, 102, 241, 0.35);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+    }
+
+    body.theme-cyberpunk {
+      --bg-main: #090314;
+      --bg-card: #170a2e;
+      --bg-panel: #05010a;
+      --border-color: #a21caf;
+      --accent: #ec4899;
+      --accent-hover: #db2777;
+      --accent-glow: rgba(236, 72, 153, 0.45);
+      --text-primary: #fdf4ff;
+      --text-secondary: #e879f9;
+    }
+
+    body.theme-paladin {
+      --bg-main: #061812;
+      --bg-card: #0f2e24;
+      --bg-panel: #04100c;
+      --border-color: #059669;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --accent-glow: rgba(16, 185, 129, 0.4);
+      --text-primary: #ecfdf5;
+      --text-secondary: #6ee7b7;
+    }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      font-family: 'Inter', sans-serif;
+      transition: background-color 0.35s ease, color 0.35s ease;
+    }
+
+    .pixel-font {
+      font-family: 'Press Start 2P', monospace;
+    }
+
+    .rpg-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6), 0 0 18px -6px var(--accent-glow);
+      transition: all 0.3s ease;
+    }
+
+    .rpg-panel {
+      background-color: var(--bg-panel);
+      border: 1px solid var(--border-color);
+    }
+
+    .accent-btn {
+      background-color: var(--accent);
+      transition: all 0.2s ease;
+    }
+
+    .accent-btn:hover {
+      background-color: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    @keyframes bossShake {
+      0%, 100% { transform: translateX(0) scale(1); filter: brightness(1); }
+      20% { transform: translateX(-10px) rotate(-3deg) scale(1.06); filter: brightness(2) saturate(2); }
+      40% { transform: translateX(10px) rotate(3deg) scale(0.96); }
+      60% { transform: translateX(-7px) rotate(-2deg); }
+      80% { transform: translateX(7px) rotate(2deg); }
+    }
+
+    .boss-hit {
+      animation: bossShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(0.9); }
+      50% { opacity: 1; transform: translateY(-28px) scale(1.15); }
+      100% { opacity: 0; transform: translateY(-55px) scale(1); }
+    }
+
+    .floating-dmg {
+      position: absolute;
+      pointer-events: none;
+      animation: floatUp 0.95s ease-out forwards;
+      z-index: 30;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px var(--accent-glow); }
+      50% { box-shadow: 0 0 24px var(--accent-glow); }
+    }
+
+    .potion-active {
+      animation: pulseGlow 1.6s infinite;
+    }
+
+    .frame-gold {
+      border: 3px solid #fbbf24 !important;
+      box-shadow: 0 0 16px rgba(251, 191, 36, 0.65);
+    }
+
+    .frame-neon {
+      border: 3px solid #22d3ee !important;
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.75);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Banner -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+
+  <!-- Top Navbar -->
+  <header class="border-b border-slate-800/80 bg-slate-950/60 backdrop-blur-md sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl accent-btn flex items-center justify-center text-xl shadow-lg">⚔️</div>
+        <div>
+          <h1 class="pixel-font text-sm sm:text-base tracking-wide text-white">QUESTBOSS</h1>
+          <p class="text-xs text-slate-400">Turn daily habits into boss fights</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button onclick="openProModal()" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-amber-500/20 transition transform hover:-translate-y-0.5 flex items-center gap-1.5">
+          <span>👑</span>
+          <span>Upgrade to Pro ($4/mo)</span>
+        </button>
+        <button onclick="openSettingsModal()" title="Settings" class="p-2.5 rounded-xl rpg-panel hover:border-slate-500 text-slate-300 hover:text-white transition">
+          ⚙️
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main 2-Column Arena -->
+  <main class="max-w-6xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+
+    <!-- LEFT COLUMN: Hero & Weekly Boss Arena -->
+    <section class="lg:col-span-5 flex flex-col gap-6">
+
+      <!-- Player Hero Card -->
+      <div class="rpg-card rounded-2xl p-5">
+        <div class="flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <button onclick="cycleAvatar()" title="Click to switch hero avatar" id="hero-avatar" class="w-16 h-16 rounded-2xl rpg-panel flex items-center justify-center text-3xl border-2 border-slate-600 hover:scale-105 transition cursor-pointer select-none">
+              🧙‍♂️
+            </button>
+            <div>
+              <div class="flex items-center gap-2">
+                <input id="hero-name" type="text" maxlength="18" onchange="updateHeroName(this.value)" class="bg-transparent font-bold text-lg text-white focus:outline-none focus:border-b focus:border-indigo-400 w-36" value="Hero" />
+                <span id="level-badge" class="pixel-font text-[10px] px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/40">LVL 1</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">Click avatar to customize</p>
+            </div>
+          </div>
+
+          <div class="text-right rpg-panel px-3.5 py-2 rounded-xl">
+            <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Gold</div>
+            <div class="text-lg font-extrabold text-amber-400 flex items-center justify-end gap-1">
+              <span>🪙</span>
+              <span id="gold-count">50</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hero HP & XP Bars -->
+        <div class="mt-5 space-y-3">
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span class="text-emerald-400">❤️ Hero Health</span>
+              <span id="hero-hp-text" class="text-slate-300">100 / 100 HP</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-950 overflow-hidden border border-slate-800">
+              <div id="hero-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300" style="width: 100%"></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span class="text-indigo-400">✨ Experience (XP)</span>
+              <span id="hero-xp-text" class="text-slate-300">0 / 100 XP</span>
+            </div>
+            <div class="w-full h-3 rounded-full bg-slate-950 overflow-hidden border border-slate-800">
+              <div id="hero-xp-bar" class="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Buff Indicator -->
+        <div id="buff-banner" class="hidden mt-4 px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-xs font-semibold flex items-center justify-between">
+          <span>🧪 2x Damage Potion Active! Next quest deals DOUBLE damage.</span>
+          <span class="pixel-font text-[9px]">2X DMG</span>
+        </div>
+      </div>
+
+      <!-- Weekly Boss Battle Arena -->
+      <div class="rpg-card rounded-2xl p-5 flex-1 flex flex-col justify-between relative overflow-hidden">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="pixel-font text-[10px] uppercase tracking-wider px-2.5 py-1 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40">
+              Weekly Boss #<span id="boss-number">1</span>
+            </span>
+            <span class="text-xs text-slate-400 font-medium">Reward: <strong class="text-amber-400">+100 🪙</strong></span>
+          </div>
+
+          <!-- Boss Visual Stage -->
+          <div id="boss-arena" class="relative my-3 py-7 rounded-2xl rpg-panel flex flex-col items-center justify-center border border-slate-800">
+            <div id="boss-sprite" class="text-7xl sm:text-8xl select-none transition-transform duration-200 drop-shadow-[0_10px_18px_rgba(244,63,94,0.35)]">
+              🐉
+            </div>
+            <h2 id="boss-name" class="mt-3 text-lg sm:text-xl font-extrabold text-white tracking-tight">Procrastination Dragon</h2>
+            <p id="boss-subtitle" class="text-xs text-slate-400 mt-0.5">"Just five more minutes of scrolling..."</p>
+          </div>
+
+          <!-- Boss HP Bar -->
+          <div class="mt-4">
+            <div class="flex justify-between text-xs font-bold mb-1.5">
+              <span class="text-rose-400 uppercase tracking-wider">Boss HP</span>
+              <span id="boss-hp-text" class="text-rose-200">200 / 200 HP</span>
+            </div>
+            <div class="w-full h-4 rounded-full bg-slate-950 overflow-hidden border border-rose-950 p-0.5">
+              <div id="boss-hp-bar" class="h-full rounded-full bg-gradient-to-r from-rose-600 via-red-500 to-orange-500 transition-all duration-300" style="width: 100%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Boss Counterattack / End Day Trigger -->
+        <div class="mt-6 pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-slate-400">Didn't finish your quests today?</p>
+          <button onclick="endDayBossAttack()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold transition">
+            🌙 End Day / Boss Attack
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN: Daily Quests & Reward Shop -->
+    <section class="lg:col-span-7 flex flex-col gap-6">
+
+      <!-- Daily Quests Panel -->
+      <div class="rpg-card rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+              <span>📜</span>
+              <span>Daily Quests</span>
+            </h2>
+            <p class="text-xs text-slate-400">Complete tasks to strike the boss and earn Gold</p>
+          </div>
+          <button onclick="resetDailyQuests()" class="px-3 py-1.5 rounded-xl rpg-panel hover:border-slate-500 text-xs font-semibold text-slate-200 transition flex items-center gap-1.5">
+            <span>🔄</span>
+            <span>New Day (Reset Quests)</span>
+          </button>
+        </div>
+
+        <!-- Add Quest Form -->
+        <form onsubmit="addQuest(event)" class="flex flex-col sm:flex-row gap-2.5 mb-5">
+          <input id="quest-input" type="text" required placeholder="Add a study or habit quest (e.g., Read 20 pages)..." class="flex-1 px-3.5 py-2.5 rounded-xl rpg-panel text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500" />
+          <select id="quest-difficulty" class="px-3 py-2.5 rounded-xl rpg-panel text-sm text-slate-200 focus:outline-none focus:border-indigo-500">
+            <option value="easy">Easy (15 DMG · +10🪙)</option>
+            <option value="medium" selected>Medium (30 DMG · +20🪙)</option>
+            <option value="hard">Hard (50 DMG · +35🪙)</option>
+          </select>
+          <button type="submit" class="px-4 py-2.5 rounded-xl accent-btn text-white font-bold text-sm shadow-md whitespace-nowrap">
+            + Add Quest
+          </button>
+        </form>
+
+        <!-- Quests List -->
+        <div id="quest-list" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- Reward Shop -->
+      <div class="rpg-card rounded-2xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-extrabold text-white flex items-center gap-2">
+              <span>🏪</span>
+              <span>Tavern Reward Shop</span>
+            </h2>
+            <p class="text-xs text-slate-400">Spend your hard-earned Gold on power-ups & themes</p>
+          </div>
+          <span class="text-xs font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg">
+            Balance: <span id="shop-gold-count">50</span> 🪙
+          </span>
+        </div>
+
+        <div id="shop-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Pro Upgrade Modal -->
+  <div id="pro-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="rpg-card rounded-2xl max-w-md w-full p-6 relative border-amber-500/50">
+      <button onclick="closeProModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">✕</button>
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold mb-3">
+        <span>👑</span> QUESTBOSS PRO
+      </div>
+      <h3 class="text-2xl font-extrabold text-white">Level Up Your Consistency</h3>
+      <p class="text-sm text-slate-300 mt-1">Unlock multiplayer raids, cloud sync, and custom boss campaigns for less than a coffee.</p>
+
+      <div class="my-5 p-4 rounded-xl rpg-panel border border-amber-500/30 flex items-baseline justify-between">
+        <div>
+          <span class="text-3xl font-extrabold text-white">$4</span>
+          <span class="text-slate-400 text-sm">/ month</span>
+        </div>
+        <span class="text-xs text-emerald-400 font-semibold">7-day free trial</span>
+      </div>
+
+      <ul class="space-y-2.5 text-sm text-slate-200 mb-6">
+        <li class="flex items-center gap-2.5"><span class="text-emerald-400">✔</span> <strong>Co-op Party Raids:</strong> Fight bosses with up to 4 friends</li>
+        <li class="flex items-center gap-2.5"><span class="text-emerald-400">✔</span> <strong>Custom Boss Creator:</strong> Design bosses for exams or big projects</li>
+        <li class="flex items-center gap-2.5"><span class="text-emerald-400">✔</span> <strong>Streak Freeze Shields:</strong> Protect HP on busy rest days</li>
+        <li class="flex items-center gap-2.5"><span class="text-emerald-400">✔</span> <strong>Cross-Device Cloud Sync:</strong> Phone, tablet & desktop sync</li>
+      </ul>
+
+      <button onclick="simulateProCheckout()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-sm shadow-lg transition">
+        Start Free 7-Day Pro Trial
+      </button>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="rpg-card rounded-2xl max-w-sm w-full p-6 relative">
+      <button onclick="closeSettingsModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">✕</button>
+      <h3 class="text-lg font-extrabold text-white mb-1">Game Settings</h3>
+      <p class="text-xs text-slate-400 mb-5">Your progress saves automatically in your browser.</p>
+
+      <div class="space-y-3">
+        <button onclick="healHeroFree()" class="w-full py-2.5 px-4 rounded-xl rpg-panel hover:border-emerald-500 text-left text-sm font-semibold text-emerald-400 flex items-center justify-between">
+          <span>💖 Rest at Inn (Restore Full HP)</span>
+          <span class="text-xs text-slate-400">Free</span>
+        </button>
+
+        <button onclick="resetAllProgress()" class="w-full py-2.5 px-4 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/40 text-left text-sm font-semibold text-rose-300 flex items-center justify-between">
+          <span>🗑️ Reset All Game Progress</span>
+          <span class="text-xs text-rose-400">Warning</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const AVATARS = ['🧙‍♂️', '🧝‍♀️', '🥷', '🦸‍♂️', '騎士', '🦊', '🤖', '🐉'];
+    const CLEAN_AVATARS = ['🧙‍♂️', '🧝‍♀️', '🥷', '🦸‍♂️', '🛡️', '🦊', '🤖', '🐉'];
+
+    const BOSSES = [
+      { name: 'Procrastination Dragon', sprite: '🐉', subtitle: '"Just five more minutes of scrolling..."', maxHp: 200 },
+      { name: 'Distraction Hydra', sprite: '🐙', subtitle: '"Ten open tabs and zero focus!"', maxHp: 300 },
+      { name: 'Burnout Golem', sprite: '🗿', subtitle: '"Heavy eyelids and skipped routines."', maxHp: 420 },
+      { name: 'Chaos Shadow Lord', sprite: '👹', subtitle: '"Master of missed deadlines."', maxHp: 600 }
+    ];
+
+    const DIFFICULTY_CONFIG = {
+      easy: { label: 'Easy', dmg: 15, xp: 15, gold: 10, badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
+      medium: { label: 'Medium', dmg: 30, xp: 30, gold: 20, badge: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30' },
+      hard: { label: 'Hard', dmg: 50, xp: 50, gold: 35, badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30' }
+    };
+
+    const SHOP_ITEMS = [
+      { id: 'potion_2x', name: '2x Damage Potion', desc: 'Double boss damage on your next quest', cost: 30, icon: '🧪', type: 'consumable' },
+      { id: 'health_elixir', name: 'Health Elixir', desc: 'Restore +40 Hero HP immediately', cost: 20, icon: '❤️‍🩹', type: 'consumable' },
+      { id: 'theme_cyberpunk', name: 'Cyberpunk Neon Theme', desc: 'Electric magenta & dark violet UI', cost: 60, icon: '🌆', type: 'theme', value: 'theme-cyberpunk' },
+      { id: 'theme_paladin', name: 'Forest Paladin Theme', desc: 'Emerald sanctuary RPG palette', cost: 60, icon: '🌲', type: 'theme', value: 'theme-paladin' },
+      { id: 'frame_gold', name: 'Royal Gold Frame', desc: 'Golden aura around your hero avatar', cost: 45, icon: '🖼️', type: 'frame', value: 'frame-gold' },
+      { id: 'frame_neon', name: 'Cyber Cyan Frame', desc: 'Glowing cyan border for your hero', cost: 45, icon: '💠', type: 'frame', value: 'frame-neon' }
+    ];
+
+    const DEFAULT_STATE = {
+      heroName: 'Hero',
+      avatarIndex: 0,
+      level: 1,
+      xp: 0,
+      hp: 100,
+      maxHp: 100,
+      gold: 50,
+      bossIndex: 0,
+      bossHp: 200,
+      doubleDamageActive: false,
+      activeTheme: 'default',
+      activeFrame: '',
+      unlockedItems: [],
+      quests: [
+        { id: 1, title: 'Study or focus for 25 minutes', difficulty: 'medium', completed: false },
+        { id: 2, title: 'Drink a full glass of water', difficulty: 'easy', completed: false },
+        { id: 3, title: 'Complete your hardest task first', difficulty: 'hard', completed: false }
+      ]
+    };
+
+    let state = loadState();
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem('questboss_save_v1');
+        if (saved) return { ...DEFAULT_STATE, ...JSON.parse(saved) };
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      localStorage.setItem('questboss_save_v1', JSON.stringify(state));
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-900/95 border-indigo-500/60 text-white',
+        success: 'bg-emerald-950/95 border-emerald-500/60 text-emerald-100',
+        gold: 'bg-amber-950/95 border-amber-500/60 text-amber-100',
+        danger: 'bg-rose-950/95 border-rose-500/60 text-rose-100'
+      };
+      toast.className = `px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-semibold transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(20px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3000);
+    }
+
+    function spawnFloatingDamage(text, colorClass = 'text-amber-300') {
+      const arena = document.getElementById('boss-arena');
+      const el = document.createElement('div');
+      el.className = `floating-dmg pixel-font text-sm sm:text-base font-bold ${colorClass}`;
+      el.textContent = text;
+      el.style.left = `${42 + Math.random() * 16}%`;
+      el.style.top = '35%';
+      arena.appendChild(el);
+      setTimeout(() => el.remove(), 950);
+    }
+
+    function getCurrentBoss() {
+      const base = BOSSES[state.bossIndex % BOSSES.length];
+      const loopMultiplier = 1 + Math.floor(state.bossIndex / BOSSES.length) * 0.5;
+      return {
+        ...base,
+        maxHp: Math.round(base.maxHp * loopMultiplier)
+      };
+    }
+
+    function render() {
+      // Apply theme
+      document.body.className = 'min-h-screen flex flex-col';
+      if (state.activeTheme !== 'default') {
+        document.body.classList.add(state.activeTheme);
+      }
+
+      // Hero Profile
+      document.getElementById('hero-name').value = state.heroName;
+      const avatarEl = document.getElementById('hero-avatar');
+      avatarEl.textContent = CLEAN_AVATARS[state.avatarIndex % CLEAN_AVATARS.length];
+      avatarEl.className = `w-16 h-16 rounded-2xl rpg-panel flex items-center justify-center text-3xl border-2 border-slate-600 hover:scale-105 transition cursor-pointer select-none ${state.activeFrame}`;
+
+      document.getElementById('level-badge').textContent = `LVL ${state.level}`;
+      document.getElementById('gold-count').textContent = state.gold;
+      document.getElementById('shop-gold-count').textContent = state.gold;
+
+      const hpPct = Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100));
+      document.getElementById('hero-hp-text').textContent = `${state.hp} / ${state.maxHp} HP`;
+      document.getElementById('hero-hp-bar').style.width = `${hpPct}%`;
+
+      const xpNeeded = state.level * 100;
+      const xpPct = Math.max(0, Math.min(100, (state.xp / xpNeeded) * 100));
+      document.getElementById('hero-xp-text').textContent = `${state.xp} / ${xpNeeded} XP`;
+      document.getElementById('hero-xp-bar').style.width = `${xpPct}%`;
+
+      // Buff Banner
+      const buffBanner = document.getElementById('buff-banner');
+      if (state.doubleDamageActive) {
+        buffBanner.classList.remove('hidden');
+      } else {
+        buffBanner.classList.add('hidden');
+      }
+
+      // Boss Arena
+      const boss = getCurrentBoss();
+      document.getElementById('boss-number').textContent = state.bossIndex + 1;
+      document.getElementById('boss-sprite').textContent = boss.sprite;
+      document.getElementById('boss-name').textContent = boss.name;
+      document.getElementById('boss-subtitle').textContent = boss.subtitle;
+      document.getElementById('boss-hp-text').textContent = `${state.bossHp} / ${boss.maxHp} HP`;
+      const bossHpPct = Math.max(0, Math.min(100, (state.bossHp / boss.maxHp) * 100));
+      document.getElementById('boss-hp-bar').style.width = `${bossHpPct}%`;
+
+      // Quest List
+      const questListEl = document.getElementById('quest-list');
+      questListEl.innerHTML = '';
+      if (state.quests.length === 0) {
+        questListEl.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm rpg-panel rounded-xl">No quests yet! Add a daily habit or study task above to attack the boss.</div>`;
+      } else {
+        state.quests.forEach(quest => {
+          const cfg = DIFFICULTY_CONFIG[quest.difficulty] || DIFFICULTY_CONFIG.medium;
+          const row = document.createElement('div');
+          row.className = `p-3.5 rounded-xl rpg-panel flex items-center justify-between gap-3 transition ${quest.completed ? 'opacity-60' : 'hover:border-slate-500'}`;
+          row.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0 flex-1">
+              <button onclick="toggleQuest(${quest.id})" class="w-6 h-6 rounded-lg border-2 flex items-center justify-center transition flex-shrink-0 ${quest.completed ? 'bg-emerald-500 border-emerald-500 text-slate-950 font-bold' : 'border-slate-500 hover:border-indigo-400'}">
+                ${quest.completed ? '✓' : ''}
+              </button>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold truncate ${quest.completed ? 'line-through text-slate-400' : 'text-white'}">${escapeHtml(quest.title)}</p>
+                <div class="flex flex-wrap items-center gap-2 mt-1">
+                  <span class="text-[11px] px-2 py-0.5 rounded border font-semibold ${cfg.badge}">${cfg.label}</span>
+                  <span class="text-[11px] text-rose-300 font-medium">⚔️ ${cfg.dmg} DMG</span>
+                  <span class="text-[11px] text-indigo-300 font-medium">+${cfg.xp} XP</span>
+                  <span class="text-[11px] text-amber-300 font-medium">+${cfg.gold} 🪙</span>
+                </div>
+              </div>
+            </div>
+            <button onclick="deleteQuest(${quest.id})" title="Delete quest" class="text-slate-500 hover:text-rose-400 p-1.5 transition text-sm">🗑️</button>
+          `;
+          questListEl.appendChild(row);
+        });
+      }
+
+      // Shop Grid
+      const shopGridEl = document.getElementById('shop-grid');
+      shopGridEl.innerHTML = '';
+      SHOP_ITEMS.forEach(item => {
+        const isUnlocked = state.unlockedItems.includes(item.id);
+        const isEquipped =
+          (item.type === 'theme' && state.activeTheme === item.value) ||
+          (item.type === 'frame' && state.activeFrame === item.value);
+
+        let btnLabel = `Buy · ${item.cost} 🪙`;
+        let btnClass = 'accent-btn text-white';
+        if (item.id === 'potion_2x' && state.doubleDamageActive) {
+          btnLabel = 'Active!';
+          btnClass = 'bg-amber-500/20 text-amber-300 border border-amber-500/40 cursor-default';
+        } else if (isEquipped) {
+          btnLabel = 'Equipped';
+          btnClass = 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        } else if (isUnlocked) {
+          btnLabel = 'Equip';
+          btnClass = 'bg-slate-700 hover:bg-slate-600 text-white';
+        }
+
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-xl rpg-panel flex items-center justify-between gap-3';
+        card.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center text-2xl flex-shrink-0">${item.icon}</div>
+            <div class="min-w-0">
+              <h4 class="text-sm font-bold text-white truncate">${item.name}</h4>
+              <p class="text-xs text-slate-400 line-clamp-2">${item.desc}</p>
+            </div>
+          </div>
+          <button onclick="buyOrEquip('${item.id}')" class="px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition ${btnClass}">
+            ${btnLabel}
+          </button>
+        `;
+        shopGridEl.appendChild(card);
+      });
+
+      saveState();
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function updateHeroName(val) {
+      state.heroName = val.trim() || 'Hero';
+      saveState();
+    }
+
+    function cycleAvatar() {
+      state.avatarIndex = (state.avatarIndex + 1) % CLEAN_AVATARS.length;
+      render();
+    }
+
+    function addQuest(e) {
+      e.preventDefault();
+      const input = document.getElementById('quest-input');
+      const diff = document.getElementById('quest-difficulty').value;
+      const title = input.value.trim();
+      if (!title) return;
+      state.quests.unshift({
+        id: Date.now(),
+        title,
+        difficulty: diff,
+        completed: false
+      });
+      input.value = '';
+      render();
+      showToast('New quest added to your log!', 'info');
+    }
+
+    function deleteQuest(id) {
+      state.quests = state.quests.filter(q => q.id !== id);
+      render();
+    }
+
+    function toggleQuest(id) {
+      const quest = state.quests.find(q => q.id === id);
+      if (!quest) return;
+
+      if (quest.completed) {
+        quest.completed = false;
+        render();
+        return;
+      }
+
+      quest.completed = true;
+      const cfg = DIFFICULTY_CONFIG[quest.difficulty] || DIFFICULTY_CONFIG.medium;
+      let dmg = cfg.dmg;
+      if (state.doubleDamageActive) {
+        dmg *= 2;
+        state.doubleDamageActive = false;
+      }
+
+      // Boss animation & damage
+      const spriteEl = document.getElementById('boss-sprite');
+      spriteEl.classList.remove('boss-hit');
+      void spriteEl.offsetWidth;
+      spriteEl.classList.add('boss-hit');
+
+      spawnFloatingDamage(`-${dmg} HP!`, dmg >= 50 ? 'text-amber-300' : 'text-rose-400');
+
+      state.bossHp -= dmg;
+      state.xp += cfg.xp;
+      state.gold += cfg.gold;
+
+      // Check Level Up
+      const xpNeeded = state.level * 100;
+      if (state.xp >= xpNeeded) {
+        state.xp -= xpNeeded;
+        state.level += 1;
+        state.gold += 25;
+        state.hp = state.maxHp;
+        showToast(`🎉 LEVEL UP! You reached Level ${state.level} (+25 Bonus Gold)!`, 'gold');
+      } else {
+        showToast(`⚔️ Dealt ${dmg} DMG! Earned +${cfg.xp} XP & +${cfg.gold} Gold.`, 'success');
+      }
+
+      // Check Boss Defeat
+      if (state.bossHp <= 0) {
+        const defeatedBoss = getCurrentBoss();
+        state.gold += 100;
+        state.bossIndex += 1;
+        const nextBoss = getCurrentBoss();
+        state.bossHp = nextBoss.maxHp;
+        showToast(`🏆 VICTORY! ${defeatedBoss.name} defeated! +100 Gold! Next: ${nextBoss.name}`, 'gold');
+      }
+
+      render();
+    }
+
+    function resetDailyQuests() {
+      state.quests.forEach(q => (q.completed = false));
+      render();
+      showToast('🌅 A new day begins! Daily quests refreshed.', 'info');
+    }
+
+    function endDayBossAttack() {
+      const uncompleted = state.quests.filter(q => !q.completed).length;
+      if (uncompleted === 0) {
+        showToast('🛡️ All quests completed! The boss cannot touch you today.', 'success');
+        return;
+      }
+      const dmg = uncompleted * 15;
+      state.hp -= dmg;
+      if (state.hp <= 0) {
+        state.hp = Math.round(state.maxHp * 0.5);
+        state.gold = Math.max(0, state.gold - 15);
+        showToast(`💀 You fainted from ${uncompleted} missed quests! Revived at 50% HP (-15 Gold).`, 'danger');
+      } else {
+        showToast(`🔥 Boss counterattacked for -${dmg} HP (${uncompleted} unfinished quests)!`, 'danger');
+      }
+      render();
+    }
+
+    function buyOrEquip(itemId) {
+      const item = SHOP_ITEMS.find(i => i.id === itemId);
+      if (!item) return;
+
+      const isUnlocked = state.unlockedItems.includes(item.id);
+
+      if (isUnlocked && item.type !== 'consumable') {
+        if (item.type === 'theme') {
+          state.activeTheme = state.activeTheme === item.value ? 'default' : item.value;
+        } else if (item.type === 'frame') {
+          state.activeFrame = state.activeFrame === item.value ? '' : item.value;
+        }
+        render();
+        return;
+      }
+
+      if (item.id === 'potion_2x' && state.doubleDamageActive) {
+        showToast('🧪 2x Damage Potion is already active!', 'info');
+        return;
+      }
+
+      if (state.gold < item.cost) {
+        showToast(`Not enough Gold! Complete more quests to earn ${item.cost - state.gold} more 🪙.`, 'danger');
+        return;
+      }
+
+      state.gold -= item.cost;
+
+      if (item.id === 'potion_2x') {
+        state.doubleDamageActive = true;
+        showToast('🧪 2x Damage Potion equipped for your next quest!', 'gold');
+      } else if (item.id === 'health_elixir') {
+        state.hp = Math.min(state.maxHp, state.hp + 40);
+        showToast('❤️‍🩹 Restored +40 Hero HP!', 'success');
+      } else {
+        state.unlockedItems.push(item.id);
+        if (item.type === 'theme') state.activeTheme = item.value;
+        if (item.type === 'frame') state.activeFrame = item.value;
+        showToast(`✨ Unlocked & equipped ${item.name}!`, 'gold');
+      }
+
+      render();
+    }
+
+    function openProModal() {
+      document.getElementById('pro-modal').classList.remove('hidden');
+    }
+
+    function closeProModal() {
+      document.getElementById('pro-modal').classList.add('hidden');
+    }
+
+    function simulateProCheckout() {
+      closeProModal();
+      showToast('👑 Pro Trial Preview unlocked! Connect Stripe or LemonSqueezy here when you launch.', 'gold');
+    }
+
+    function openSettingsModal() {
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function healHeroFree() {
+      state.hp = state.maxHp;
+      closeSettingsModal();
+      render();
+      showToast('💖 Rested at the tavern! Hero HP restored to 100%.', 'success');
+    }
+
+    function resetAllProgress() {
+      localStorage.removeItem('questboss_save_v1');
+      state = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      closeSettingsModal();
+      render();
+      showToast('Progress reset to Level 1.', 'info');
+    }
+
+    render();
+  </script>
+</body>
+</html>
